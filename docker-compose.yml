@@ -1,0 +1,45 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      CLIPMATCH_DATABASE: /data/clipmatch.db
+      CLIPMATCH_STORAGE: /data/uploads
+      CLIPMATCH_SEED_ASSETS: "true"
+      CLIPMATCH_ALLOWED_ORIGINS: http://localhost:8080
+      CLIPMATCH_REQUIRE_AUTH: "true"
+      CLIPMATCH_AUTH_SECRET: ${CLIPMATCH_AUTH_SECRET:?set CLIPMATCH_AUTH_SECRET in .env}
+      CLIPMATCH_DEMO_USER: ${CLIPMATCH_DEMO_USER:-demo}
+      CLIPMATCH_DEMO_PASSWORD: ${CLIPMATCH_DEMO_PASSWORD:?set CLIPMATCH_DEMO_PASSWORD in .env}
+      CLIPMATCH_ASR_MODEL: ${CLIPMATCH_ASR_MODEL:-tiny}
+      CLIPMATCH_TASK_TIMEOUT: ${CLIPMATCH_TASK_TIMEOUT:-300}
+    volumes:
+      - clipmatch_data:/data
+      - model_cache:/home/10001/.cache/huggingface
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [private]
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["8080:8080"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [private]
+
+volumes:
+  clipmatch_data:
+  model_cache:
+
+networks:
+  private:
+    internal: false
